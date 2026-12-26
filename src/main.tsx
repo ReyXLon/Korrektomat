@@ -5,7 +5,7 @@ import '@fontsource/patrick-hand/latin-400.css'
 import '@fontsource/kalam/latin-400.css'
 import './stil.css'
 import { createRoot } from 'react-dom/client'
-import { SCHRIFTEN } from './blatt'
+import { SCHRIFTEN } from './geometrie'
 
 // Die Wortpositionen werden aus den Schriften gemessen. Deshalb zuerst Schriften, dann App.
 await Promise.allSettled(SCHRIFTEN.map(s => document.fonts.load(s.css, 'Aäß')))

@@ -22,7 +22,7 @@ Beim Push auf `main` veröffentlicht `.github/workflows/pages.yml` die Seite. Ei
 | Datei | Inhalt |
 | --- | --- |
 | `src/regeln.ts` | Korrekturzeichen je Fach und Bundesland als feste Regeln, jeweils mit Quelle |
-| `src/blatt.ts` | Geometrie: Wortpositionen, Einrasten, Verschieben, Radieren |
+| `src/geometrie.ts` | Geometrie: Wortpositionen, Einrasten, Verschieben, Radieren |
 | `src/muster.ts` | Erfundene Schülertexte mit Beispielvorschlägen |
 | `src/Blatt.tsx` | Zeichenfläche mit allen Werkzeugen |
 | `src/Arbeitsplatz.tsx` | Korrektur-Arbeitsplatz |

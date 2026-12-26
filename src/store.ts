@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import type { Fach } from './regeln'
 import { regelwerk, regelwerkeFuer, standardRegelwerk, zeichenVon } from './regeln'
 import { musterFuer } from './muster'
-import type { Marke } from './blatt'
-import { neueId, neuesZeichen, segsFuerWoerter, woerter } from './blatt'
+import type { Marke } from './geometrie'
+import { neueId, neuesZeichen, segsFuerWoerter, woerter } from './geometrie'
 
 export type Phase = 'vorbereiten' | 'korrektur' | 'pruefung' | 'zurueck'
 export const PHASEN: { id: Phase; name: string; leer: string }[] = [

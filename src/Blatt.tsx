@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Marke, Punkt, Seg } from './blatt'
-import { BREITE, HOEHE, RAND, beschriftung, getroffen, hatKuerzel, kuerzelBreite, naechstesWort, neueId, neuesZeichen, radieren, segsAusZug, verschieben, woerter } from './blatt'
+import type { Marke, Punkt, Seg } from './geometrie'
+import { BREITE, HOEHE, RAND, beschriftung, getroffen, hatKuerzel, kuerzelBreite, naechstesWort, neueId, neuesZeichen, radieren, segsAusZug, verschieben, woerter } from './geometrie'
 import { MarkeBild, Papier, TEXTFONT, segPfad, strichPfad, umbruch } from './Blattbild'
 import type { Muster } from './muster'
 import type { Stil } from './regeln'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MUSTER } from '../src/muster'
 import { FACH_IDS, REGELWERKE, kuerzel, passtNicht, regelwerkeFuer, zeichenVon } from '../src/regeln'
-import { RAND, neuesZeichen, radieren, segsAusZug, umbrechen, verschieben } from '../src/blatt'
+import { RAND, neuesZeichen, radieren, segsAusZug, umbrechen, verschieben } from '../src/geometrie'
 
 const messen = (t: string) => t.length * 10
 const ws = umbrechen('Yesterday I recieved a letter and he have gone home', messen, 300)

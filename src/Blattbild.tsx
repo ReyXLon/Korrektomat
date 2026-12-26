@@ -1,6 +1,6 @@
 import { memo } from 'react'
-import type { Marke, Punkt, Seg } from './blatt'
-import { BREITE, ERSTE, HOEHE, LINKS, RAND, SCHRIFTEN, ZEILE, beschriftung, hatKuerzel, messer, textHoehe, woerter } from './blatt'
+import type { Marke, Punkt, Seg } from './geometrie'
+import { BREITE, ERSTE, HOEHE, LINKS, RAND, SCHRIFTEN, ZEILE, beschriftung, hatKuerzel, messer, textHoehe, woerter } from './geometrie'
 import type { Muster } from './muster'
 
 const reihe = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join('')
