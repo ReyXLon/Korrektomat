@@ -27,14 +27,22 @@ ${zeichen.map(z => `${z.code} = ${z.name}${z.hinweis ? ` (${z.hinweis})` : ''}`)
 }
 
 const glatt = (t: string) => t.replace(/\s+/g, ' ').trim()
+/** Satzzeichen am Rand zählen nicht: Das Modell zitiert „Haus“, im Text steht „Haus,“. */
+const kern = (t: string) => glatt(t).replace(/^[\p{P}\s]+|[\p{P}\s]+$/gu, '')
 /** Prüft, ob das Zitat wirklich an der genannten Stelle steht. Sonst zählt nur ein eindeutiger anderer Fund. */
 export function verankern(v: Vorschlag, ws: string[]): [number, number] | undefined {
-  const zitat = glatt(v.zitat), n = zitat.split(' ').length
+  const zitat = glatt(v.zitat)
   if (!zitat) return
-  const passt = (i: number, j: number) => i >= 0 && j < ws.length && i <= j && glatt(ws.slice(i, j + 1).join(' ')) === zitat
-  if (passt(v.von, v.bis)) return [v.von, v.bis]
-  const funde = ws.flatMap((_, i) => passt(i, i + n - 1) ? [i] : [])
-  return funde.length === 1 ? [funde[0], funde[0] + n - 1] : undefined
+  const n = zitat.split(' ').length
+  // Erst wörtlich, dann ohne Satzzeichen am Rand.
+  for (const form of [glatt, kern]) {
+    const gesucht = form(zitat)
+    if (!gesucht) continue
+    const passt = (i: number, j: number) => i >= 0 && j < ws.length && i <= j && form(ws.slice(i, j + 1).join(' ')) === gesucht
+    if (passt(v.von, v.bis)) return [v.von, v.bis]
+    const funde = ws.flatMap((_, i) => passt(i, i + n - 1) ? [i] : [])
+    if (funde.length) return funde.length === 1 ? [funde[0], funde[0] + n - 1] : undefined
+  }
 }
 
 /** Macht aus geprüften Vorschlägen Entwurfsmarken. Nichts davon wird ohne Übernahme gedruckt. */

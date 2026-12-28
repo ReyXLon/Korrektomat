@@ -41,6 +41,10 @@ describe('Vorschläge des Modells', () => {
     expect(verankern(v(0, 0, 'have'), texte)).toBeUndefined()
     expect(verankern(v(-1, 99, ''), texte)).toBeUndefined()
   })
+  it('finden ihr Wort auch, wenn ein Satzzeichen daran klebt', () => {
+    expect(verankern(v(1, 1, 'Ausserdem'), ['und', 'Ausserdem,', 'so'])).toEqual([1, 1])
+    expect(verankern(v(9, 9, 'berürt.'), ['er', 'berürt', 'es'])).toEqual([1, 1])
+  })
   it('werden zu Entwürfen unter dem richtigen Wort', () => {
     const { neu, verworfen } = markenAus([v(6, 6, 'have', 'gr', 'has'), v(6, 6, 'have', 'gr', 'has'), v(2, 2, 'recieved', 'XX'), v(3, 3, 'a', 'sp', 'a')], [{ ws, zeilen }], 'en-hh', [], stift)
     expect(verworfen).toBe(3)
