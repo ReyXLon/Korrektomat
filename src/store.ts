@@ -1,10 +1,15 @@
 import { create } from 'zustand'
 import type { Fach } from './regeln'
 import { regelwerk, regelwerkeFuer, standardRegelwerk, zeichenVon } from './regeln'
+import type { Muster } from './muster'
 import { musterFuer } from './muster'
+import type { ScanSeite, Zeile } from './scan'
+import { aufraeumen, scanVorlage } from './scan'
 import type { Marke } from './geometrie'
 import { neueId, neuesZeichen, segsFuerWoerter, woerter } from './geometrie'
 
+/** Nur die lokale Ausgabe nimmt Dateien an und spricht mit dem Modell. Die öffentliche Demo enthält beides nicht. */
+export const LOKAL = import.meta.env.MODE === 'lokal'
 export type Phase = 'vorbereiten' | 'korrektur' | 'pruefung' | 'zurueck'
 export const PHASEN: { id: Phase; name: string; leer: string }[] = [
   { id: 'vorbereiten', name: 'Vorbereiten', leer: 'Neue Sätze landen hier.' },
@@ -13,7 +18,7 @@ export const PHASEN: { id: Phase; name: string; leer: string }[] = [
   { id: 'zurueck', name: 'Zurückgegeben', leer: 'Noch nichts zurückgegeben.' },
 ]
 export type Status = 'offen' | 'arbeit' | 'fertig'
-export interface Arbeit { id: string; name: string; muster: number; schrift: number; status: Status; marken: Marke[] }
+export interface Arbeit { id: string; name: string; muster: number; schrift: number; status: Status; marken: Marke[]; scan?: ScanSeite[]; vorlage?: Muster }
 export interface Satz {
   id: string; ordner: string; titel: string; art: string; klasse: string; fach: Fach
   /** Ausgewähltes Regelwerk der Korrekturzeichen. */
@@ -21,6 +26,8 @@ export interface Satz {
   /** Regelwerk eines fremden Fachs, das die Lehrkraft ausdrücklich bestätigt hat. */
   bestaetigt?: string
   rueckgabe: string; phase: Phase; arbeiten: Arbeit[]
+  /** Aufgabenstellung und Material für die Prüfung durch das Modell. */
+  aufgabe?: string
 }
 export interface Ordner { id: string; name: string; fach: Fach }
 interface Daten { ordner: Ordner[]; saetze: Satz[]; zuletzt?: { satz: string; arbeit: string } }
@@ -59,6 +66,10 @@ export function arbeitenAnlegen(fach: Fach, regel: string, anzahl: number, ab = 
   }))
 }
 
+const scanArbeiten = (stapel: ScanSeite[][], ab = 1): Arbeit[] => stapel.map((scan, i) => ({
+  id: neueId(), name: `Arbeit ${String(ab + i).padStart(2, '0')}`, muster: 0, schrift: 0, status: 'offen' as Status, marken: [], scan, vorlage: scanVorlage(scan),
+}))
+
 const inTagen = (n: number) => {
   const d = new Date(); d.setDate(d.getDate() + n)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -94,13 +105,13 @@ function beispiel(): Daten {
   }
 }
 
-const SCHLUESSEL = 'korrektomat-demo-1'
+const SCHLUESSEL = LOKAL ? 'korrektomat-lokal-1' : 'korrektomat-demo-1'
 const laden = (): Daten => {
   try {
     const d = JSON.parse(localStorage.getItem(SCHLUESSEL) ?? '') as Daten
     if (Array.isArray(d.ordner) && Array.isArray(d.saetze) && d.saetze.every(s => regelwerk(s.regel))) return d
   } catch { /* leer, defekt oder gesperrt: Beispieldaten verwenden */ }
-  return beispiel()
+  return LOKAL ? { ordner: beispiel().ordner, saetze: [] } : beispiel()
 }
 
 export interface Meldung { text: string; rueck?: () => void }
@@ -112,7 +123,10 @@ interface Store extends Daten {
   ordnerAnlegen: (name: string, fach: Fach) => string
   ordnerAendern: (id: string, name: string) => void
   ordnerLoeschen: (id: string) => void
-  satzAnlegen: (s: Pick<Satz, 'ordner' | 'titel' | 'art' | 'klasse' | 'fach' | 'regel' | 'bestaetigt' | 'rueckgabe'>, anzahl: number) => string
+  satzAnlegen: (s: Pick<Satz, 'ordner' | 'titel' | 'art' | 'klasse' | 'fach' | 'regel' | 'bestaetigt' | 'rueckgabe' | 'aufgabe'>, inhalt: number | ScanSeite[][]) => string
+  /** Hängt Scans als neue Arbeiten an und gibt die Kennung der ersten zurück. */
+  scansAnfuegen: (satz: string, stapel: ScanSeite[][]) => string
+  zeilenSetzen: (satz: string, arbeit: string, seite: number, zeilen: Zeile[]) => void
   satzAendern: (id: string, p: Partial<Satz>) => void
   satzLoeschen: (id: string) => void
   /** Ersetzt alle Marken einer Arbeit und merkt sich den Stand für Rückgängig. */
@@ -158,11 +172,20 @@ export const useStore = create<Store>((set, get) => {
       set({ ordner: ordner.filter(o => o.id !== id), saetze: saetze.filter(s => s.ordner !== id) })
       get().melden('Ordner gelöscht.', () => set({ ordner, saetze }))
     },
-    satzAnlegen: (p, anzahl) => {
+    satzAnlegen: (p, inhalt) => {
       const id = neueId()
-      set(s => ({ saetze: [...s.saetze, { ...p, id, phase: 'vorbereiten', arbeiten: arbeitenAnlegen(p.fach, p.regel, anzahl) }] }))
+      set(s => ({ saetze: [...s.saetze, { ...p, id, phase: 'vorbereiten', arbeiten: typeof inhalt === 'number' ? arbeitenAnlegen(p.fach, p.regel, inhalt) : scanArbeiten(inhalt) }] }))
       return id
     },
+    scansAnfuegen: (satz, stapel) => {
+      const s = get().saetze.find(x => x.id === satz)!, neu = scanArbeiten(stapel, s.arbeiten.length + 1)
+      get().satzAendern(satz, { arbeiten: [...s.arbeiten, ...neu] })
+      return neu[0].id
+    },
+    zeilenSetzen: (satz, id, seite, zeilen) => arbeit(satz, id, a => {
+      const scan = a.scan!.map((s, i) => i === seite ? { ...s, zeilen } : s)
+      return { ...a, scan, vorlage: scanVorlage(scan) }
+    }),
     satzAendern: (id, p) => set(s => ({ saetze: s.saetze.map(x => x.id === id ? { ...x, ...p } : x) })),
     satzLoeschen: id => {
       const { saetze } = get()
@@ -188,13 +211,22 @@ export const useStore = create<Store>((set, get) => {
   }
 })
 
+// Beim Start gelöschte Scans endgültig entfernen. Bis dahin funktioniert „Rückgängig“.
+if (LOKAL) aufraeumen(new Set(useStore.getState().saetze.flatMap(s => s.arbeiten.flatMap(a => a.scan?.map(x => x.bild) ?? [])))).catch(() => {})
+
 let timer = 0
-useStore.subscribe(({ ordner, saetze, zuletzt }) => {
+const sichern = () => {
+  clearTimeout(timer); timer = 0
+  const { ordner, saetze, zuletzt } = useStore.getState()
+  try { localStorage.setItem(SCHLUESSEL, JSON.stringify({ ordner, saetze, zuletzt })) } catch { if (LOKAL) useStore.getState().melden('Der Browser konnte die Änderungen nicht speichern.') }
+}
+useStore.subscribe((neu, alt) => {
+  if (neu.ordner === alt.ordner && neu.saetze === alt.saetze && neu.zuletzt === alt.zuletzt) return
   clearTimeout(timer)
-  timer = window.setTimeout(() => {
-    try { localStorage.setItem(SCHLUESSEL, JSON.stringify({ ordner, saetze, zuletzt })) } catch { /* Speicher gesperrt: Demo läuft ohne Ablage */ }
-  }, 300)
+  timer = setTimeout(sichern, 300) as unknown as number
 })
+// Beim Schließen oder Neuladen noch ausstehende Änderungen sichern.
+if (typeof window !== 'undefined') addEventListener('pagehide', () => { if (timer) sichern() })
 
 export const regelwerkOptionen = (f: Fach) => regelwerkeFuer(f)
 export const datum = (iso: string) => {

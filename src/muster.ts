@@ -1,4 +1,5 @@
 import type { Fach } from './regeln'
+import type { ScanSeite } from './scan'
 
 /** Erfundene Schülertexte mit eingebauten Fehlern. `v`: Vorschläge als [Seite, Textstelle, Code je Regelwerk, private Notiz]. */
 export interface Muster {
@@ -6,6 +7,8 @@ export interface Muster {
   aufgabe: string
   seiten: string[]
   v: [number, string, Record<string, string>, string][]
+  /** Echte Seitenbilder statt eines erfundenen Texts. */
+  scan?: ScanSeite[]
 }
 
 export const MUSTER: Record<Fach, Muster[]> = {
@@ -151,4 +154,6 @@ export const MUSTER: Record<Fach, Muster[]> = {
     ],
   }],
 }
+/** Inhalt einer Arbeit: importierter Scan oder Mustertext. */
+export const vorlageVon = (f: Fach, a: { muster: number; vorlage?: Muster }) => a.vorlage ?? musterFuer(f, a.muster)
 export const musterFuer = (f: Fach, i: number) => MUSTER[f][i % MUSTER[f].length]

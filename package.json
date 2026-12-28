@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build",
+    "lokal": "vite build --mode lokal --outDir dist-lokal && vite preview --mode lokal --outDir dist-lokal --open",
     "build:vorschau": "vite build --mode vorschau --outDir dist-vorschau"
   },
   "dependencies": {
@@ -17,11 +18,13 @@
     "@fontsource/kalam": "^6.0.0",
     "@fontsource/patrick-hand": "^6.0.0",
     "lucide-react": "^1.96.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",

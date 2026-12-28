@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import { Blattbild } from './Blattbild'
 import { musterFuer } from './muster'
-import { vorschlaege } from './store'
+import { LOKAL, vorschlaege } from './store'
 import { Logo, ThemaKnopf } from './teile'
 
 const blatt = (fach: 'en' | 'de' | 'ma', regel: string, schrift: number) => ({
@@ -22,7 +22,7 @@ export function Start() {
         <div><Blattbild {...blatt('ma', 'ma-nrw', 2)} name="Arbeit 11" klasse="8a" /></div>
         <div><Blattbild {...blatt('en', 'en-hh', 0)} name="Arbeit 01" klasse="9b" /></div>
       </div>
-      <small className="fuss">Demo mit erfundenen Texten. Es werden keine Dateien angenommen.</small>
+      <small className="fuss">{LOKAL ? 'Lokale Testversion. Scans und Korrekturen bleiben unverschlüsselt in diesem Browser. Bitte nur erfundene Texte verwenden.' : 'Demo mit erfundenen Texten. Es werden keine Dateien angenommen.'}</small>
     </div>
   )
 }

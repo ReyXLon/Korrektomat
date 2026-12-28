@@ -1,13 +1,31 @@
-import { memo } from 'react'
+import { memo, useEffect, useState } from 'react'
 import type { Marke, Punkt, Seg } from './geometrie'
 import { BREITE, ERSTE, HOEHE, LINKS, RAND, SCHRIFTEN, ZEILE, beschriftung, hatKuerzel, messer, textHoehe, woerter } from './geometrie'
 import type { Muster } from './muster'
+import type { ScanSeite } from './scan'
+import { bildAdresse, einpassen } from './scan'
 
 const reihe = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join('')
 const KARO = reihe(52, i => `M0 ${147 + i * 19}H${BREITE}`) + reihe(41, i => `M${18 + i * 19} 147V1116`)
 const TINTE = ['#24407f', '#2b2f3a', '#1d4f91']
 
+function Scan({ s }: { s: ScanSeite }) {
+  const [url, setUrl] = useState<string>(), [fehlt, setFehlt] = useState(false)
+  useEffect(() => {
+    let da = true
+    bildAdresse(s.bild).then(u => { if (da) setUrl(u) }, () => { if (da) setFehlt(true) })
+    return () => { da = false }
+  }, [s.bild])
+  const r = einpassen(s.b, s.h)
+  return <>
+    <rect width={BREITE} height={HOEHE} fill="#fff" />
+    {url && <image href={url} x={r.x} y={r.y} width={r.w} height={r.h} />}
+    {fehlt && <text x={BREITE / 2} y={HOEHE / 2} textAnchor="middle" fontFamily="Inter Variable, sans-serif" fontSize="18" fill="#5d666d">Das Seitenbild fehlt. Bitte neu importieren.</text>}
+  </>
+}
+
 export const Papier = memo(function Papier({ muster, seite, schrift, name, klasse }: { muster: Muster; seite: number; schrift: number; name: string; klasse: string }) {
+  if (muster.scan) return <Scan s={muster.scan[seite]} />
   const s = SCHRIFTEN[schrift]
   const linien = Array.from({ length: Math.floor((HOEHE - ERSTE - 40) / ZEILE) }, (_, i) => ERSTE + 9 + i * ZEILE)
   return (

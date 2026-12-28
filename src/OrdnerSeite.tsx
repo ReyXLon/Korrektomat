@@ -3,7 +3,8 @@ import { ArrowLeft, ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { Fach } from './regeln'
 import { FAECHER, passtNicht, regelwerk, standardRegelwerk } from './regeln'
 import type { Ordner, Phase, Satz } from './store'
-import { PHASEN, datum, tageBis, useStore } from './store'
+import { LOKAL, PHASEN, datum, tageBis, useStore } from './store'
+import { DateiWahl, stapelLesen } from './Lokal'
 import { fertige } from './Faecher'
 import { Dialog, FachWahl, FachWarnung, Logo, RegelWahl, ThemaKnopf } from './teile'
 
@@ -29,7 +30,7 @@ export function OrdnerSeite({ ordner }: { ordner: Ordner }) {
           <button className="knopf haupt rechts" onClick={() => setNeu(true)}><Plus />Neuer Klassensatz</button>
         </div>
         {meine.length === 0
-          ? <div className="leer"><h2>Hier ist noch Platz</h2><p>Lege eine Klassenarbeit, eine Klausur oder einen Test an. Die Demo füllt den Satz mit erfundenen Arbeiten.</p><button className="knopf haupt" onClick={() => setNeu(true)}><Plus />Neuer Klassensatz</button></div>
+          ? <div className="leer"><h2>Hier ist noch Platz</h2><p>Lege eine Klassenarbeit, eine Klausur oder einen Test an. {LOKAL ? 'Danach kannst du die Scans prüfen lassen.' : 'Die Demo füllt den Satz mit erfundenen Arbeiten.'}</p><button className="knopf haupt" onClick={() => setNeu(true)}><Plus />Neuer Klassensatz</button></div>
           : <div className="tafel">
             {PHASEN.map((p, n) => {
               const hier = meine.filter(s => s.phase === p.id).sort((a, b) => a.rueckgabe.localeCompare(b.rueckgabe))
@@ -77,13 +78,20 @@ function NeuerSatz({ ordner, zu }: { ordner: Ordner; zu: () => void }) {
   const [bestaetigt, setBestaetigt] = useState<string>()
   const [anzahl, setAnzahl] = useState(6)
   const [rueckgabe, setRueckgabe] = useState(`${heute.getFullYear()}-${String(heute.getMonth() + 1).padStart(2, '0')}-${String(heute.getDate()).padStart(2, '0')}`)
+  const [dateien, setDateien] = useState<File[]>([]), [je, setJe] = useState(2), [aufgabe, setAufgabe] = useState('')
+  const [text, setText] = useState(''), [fehler, setFehler] = useState('')
   const offen = passtNicht(fach, regel) && bestaetigt !== regel
   return (
-    <Dialog titel="Neuer Klassensatz" zu={zu}>
-      <form onSubmit={e => {
+    <Dialog titel="Neuer Klassensatz" zu={() => { if (!text) zu() }}>
+      <form onSubmit={async e => {
         e.preventDefault()
-        if (offen) return
-        location.hash = `satz-${anlegen({ ordner: ordner.id, titel: titel.trim() || `${art} ${FAECHER[fach].name}`, art, klasse: klasse.trim() || 'ohne Klasse', fach, regel, bestaetigt, rueckgabe }, anzahl)}`
+        if (offen || text) return
+        let inhalt: Parameters<typeof anlegen>[1] = anzahl
+        if (LOKAL) {
+          setFehler(''); setText('Dateien lesen')
+          try { inhalt = await stapelLesen(dateien, je, setText) } catch (x) { setFehler((x as Error).message); setText(''); return }
+        }
+        location.hash = `satz-${anlegen({ ordner: ordner.id, titel: titel.trim() || `${art} ${FAECHER[fach].name}`, art, klasse: klasse.trim() || 'ohne Klasse', fach, regel, bestaetigt, rueckgabe, aufgabe: aufgabe.trim() || undefined }, inhalt)}`
       }}>
         <label className="feld"><span>Titel</span><input id="satztitel" autoFocus value={titel} onChange={e => setTitel(e.target.value)} placeholder="Zum Beispiel: Gedichtanalyse" maxLength={60} /></label>
         <div className="felder">
@@ -91,13 +99,16 @@ function NeuerSatz({ ordner, zu }: { ordner: Ordner; zu: () => void }) {
           <label className="feld schmal"><span>Klasse</span><input id="klasse" value={klasse} onChange={e => setKlasse(e.target.value)} placeholder="9b" maxLength={12} /></label>
         </div>
         <div className="felder">
-          <label className="feld schmal"><span>Musterarbeiten</span><input id="anzahl" type="number" min={1} max={30} value={anzahl} onChange={e => setAnzahl(Math.max(1, Math.min(30, +e.target.value || 1)))} /></label>
+          {!LOKAL && <label className="feld schmal"><span>Musterarbeiten</span><input id="anzahl" type="number" min={1} max={30} value={anzahl} onChange={e => setAnzahl(Math.max(1, Math.min(30, +e.target.value || 1)))} /></label>}
           <label className="feld"><span>Rückgabe am</span><input id="rueckgabe" type="date" required value={rueckgabe} onChange={e => setRueckgabe(e.target.value)} /></label>
         </div>
+        {LOKAL && <DateiWahl {...{ dateien, je }} setze={setDateien} setzeJe={setJe} />}
+        {LOKAL && <label className="feld"><span>Aufgabe und Material (optional)</span><textarea id="aufgabe" rows={3} maxLength={12000} value={aufgabe} onChange={e => setAufgabe(e.target.value)} placeholder="Hilft dem Modell, inhaltliche Fehler zu erkennen" /></label>}
         <div className="feld"><span>Fach der Arbeit</span><FachWahl name="Fach der Arbeit" wert={fach} setze={f => { if (regelwerk(regel).fach === fach) setRegel(standardRegelwerk(f).id); setFachRoh(f) }} /></div>
         <div className="feld"><span>Korrekturzeichen</span><RegelWahl regel={regel} setze={setRegel} /></div>
         <FachWarnung fach={fach} regel={regel} bestaetigt={bestaetigt} wechseln={() => setRegel(standardRegelwerk(fach).id)} trotzdem={() => setBestaetigt(regel)} />
-        <footer><button type="button" className="knopf" onClick={zu}>Abbrechen</button><button className="knopf haupt" disabled={offen}>Klassensatz anlegen</button></footer>
+        {fehler && <p className="warntext" role="alert">{fehler}</p>}
+        <footer><button type="button" className="knopf" disabled={!!text} onClick={zu}>Abbrechen</button><button className="knopf haupt" disabled={offen || !!text || (LOKAL && !dateien.length)}>{text || 'Klassensatz anlegen'}</button></footer>
       </form>
     </Dialog>
   )

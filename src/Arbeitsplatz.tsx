@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, Check, ChevronLeft, ChevronRight, CircleCheck, Eraser, Eye, EyeOff, Files, Lock, MousePointer2, PenLine, Printer, Redo2, Stamp, Strikethrough, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Check, ChevronLeft, ChevronRight, CircleCheck, Eraser, Eye, EyeOff, FileUp, Files, Lock, MousePointer2, PenLine, Printer, Redo2, Stamp, Strikethrough, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { Einstellung, Werkzeug } from './Blatt'
 import { Blatt } from './Blatt'
 import { Blattbild } from './Blattbild'
 import type { Marke } from './geometrie'
 import { BREITE, beschriftung, randplatz, verschieben } from './geometrie'
-import { musterFuer } from './muster'
+import { vorlageVon } from './muster'
+import { bildAdresse } from './scan'
+import { KiBereich, ScanImport } from './Lokal'
 import type { Stil, Zeichen } from './regeln'
 import { FAECHER, passtNicht, regelwerk, standardRegelwerk, zeichenVon } from './regeln'
 import type { Arbeit, Satz } from './store'
-import { ROT, STIFTE, useStore } from './store'
+import { LOKAL, ROT, STIFTE, useStore } from './store'
 import { fertige } from './Faecher'
 import { Dialog, FachWarnung, RegelWahl, ThemaKnopf } from './teile'
 
@@ -41,7 +43,7 @@ export function Arbeitsplatz({ satz }: { satz: Satz }) {
     return z?.satz === satz.id && satz.arbeiten.some(a => a.id === z.arbeit) ? z.arbeit : (satz.arbeiten.find(a => a.status !== 'fertig') ?? satz.arbeiten[0]).id
   })
   const arbeit = satz.arbeiten.find(a => a.id === aid)!
-  const muster = musterFuer(satz.fach, arbeit.muster)
+  const muster = vorlageVon(satz.fach, arbeit)
   const [seite, setSeite] = useState(0)
   const [auswahl, setAuswahl] = useState<string>()
   const [druckbild, setDruckbild] = useState(false)
@@ -50,6 +52,7 @@ export function Arbeitsplatz({ satz }: { satz: Satz }) {
   const [lade, setLade] = useState<'links' | 'rechts'>()
   const [abschluss, setAbschluss] = useState(false)
   const [drucken, setDrucken] = useState(false)
+  const [importieren, setImportieren] = useState(false)
   const [einst, setEinst] = useState<Einstellung>({
     werkzeug: 'auswahl', code: regelwerk(satz.regel).zeichen[0].code, farbe: ROT, staerke: 2.4, einrasten: true, radierer: 'ganz', radius: 11,
   })
@@ -85,7 +88,7 @@ export function Arbeitsplatz({ satz }: { satz: Satz }) {
     const n = seite + d
     if (n >= 0 && n < muster.seiten.length) { setSeite(n); setAuswahl(undefined); buehne.current?.scrollTo(0, 0); return }
     const nachbar = satz.arbeiten[satz.arbeiten.indexOf(arbeit) + d]
-    if (nachbar) gehe(nachbar.id, d < 0 ? musterFuer(satz.fach, nachbar.muster).seiten.length - 1 : 0)
+    if (nachbar) gehe(nachbar.id, d < 0 ? vorlageVon(satz.fach, nachbar).seiten.length - 1 : 0)
   }
   const regelSetzen = (id: string) => {
     store.satzAendern(satz.id, { regel: id })
@@ -120,7 +123,10 @@ export function Arbeitsplatz({ satz }: { satz: Satz }) {
     if (!drucken) return
     const weg = () => setDrucken(false)
     addEventListener('afterprint', weg)
-    const t = setTimeout(() => window.print(), 60)
+    let t = 0
+    // Erst drucken, wenn alle Seitenbilder dekodiert sind.
+    Promise.allSettled((muster.scan ?? []).map(async s => { const b = new Image(); b.src = await bildAdresse(s.bild); await b.decode() }))
+      .then(() => { t = window.setTimeout(() => window.print(), 150) })
     return () => { clearTimeout(t); removeEventListener('afterprint', weg) }
   }, [drucken])
 
@@ -174,7 +180,9 @@ export function Arbeitsplatz({ satz }: { satz: Satz }) {
           <div className="arbeiten">
             {satz.arbeiten.map(a => <ArbeitEintrag key={a.id} a={a} satz={satz} aktiv={a.id === aid} seite={seite} gehe={gehe} />)}
           </div>
-          <button className="import" onClick={() => store.melden('In der Demo gesperrt. Die Windows-App importiert später PDF, JPEG und PNG.')}><Lock />Scans importieren</button>
+          {LOKAL
+            ? <button className="import" onClick={() => setImportieren(true)}><FileUp />Scans importieren</button>
+            : <button className="import" onClick={() => store.melden('In der Demo gesperrt. Die lokale Version importiert PDF, JPEG und PNG.')}><Lock />Scans importieren</button>}
         </nav>
 
         <main className="mitte gitter">
@@ -220,9 +228,10 @@ export function Arbeitsplatz({ satz }: { satz: Satz }) {
 
         <aside className="rechts" aria-label="Korrekturzeichen und Auswahl">
           {gewaehlt && <Eigenschaften key={gewaehlt.id} m={gewaehlt} fach={satz.fach} aendern={p => aendern(gewaehlt.id, p)} loeschen={() => loeschen(gewaehlt.id)} zu={() => setAuswahl(undefined)} />}
+          {LOKAL && !gewaehlt && <KiBereich satz={satz} arbeit={arbeit} seite={seite} />}
           {!gewaehlt && entwuerfe.length > 0 && <section className="vorschlaege">
             <h2>{entwuerfe.length} {entwuerfe.length === 1 ? 'Vorschlag' : 'Vorschläge'} offen</h2>
-            <p>Gestrichelte Zeichen sind Beispiele und werden erst nach deiner Übernahme gedruckt.</p>
+            <p>Gestrichelte Zeichen sind {arbeit.scan ? 'Vorschläge des Modells' : 'Beispiele'} und werden erst nach deiner Übernahme gedruckt.</p>
             <div className="reihe">
               <button className="knopf" onClick={() => { const n = entwuerfe.find(m => m.seite === seite) ?? entwuerfe[0]; setSeite(n.seite); werkzeug('auswahl'); setAuswahl(n.id) }}>Durchgehen</button>
               <button className="knopf" onClick={() => setzen(marken.map(m => m.entwurf ? { ...m, entwurf: false } : m))}>Alle übernehmen</button>
@@ -269,13 +278,14 @@ export function Arbeitsplatz({ satz }: { satz: Satz }) {
           <button className="knopf haupt" onClick={() => fertigstellen(entwuerfe.length ? marken.map(m => ({ ...m, entwurf: false })) : marken)}>{entwuerfe.length ? 'Alle übernehmen und abschließen' : 'Trotzdem abschließen'}</button>
         </div>
       </Dialog>}
+      {importieren && <ScanImport satz={satz} zu={() => setImportieren(false)} fertig={id => { setImportieren(false); gehe(id) }} />}
       {drucken && <div className="druck">{muster.seiten.map((_, i) => <Blattbild key={i} muster={muster} seite={i} schrift={arbeit.schrift} name={arbeit.name} klasse={satz.klasse} marken={marken} druck />)}</div>}
     </>
   )
 }
 
 function ArbeitEintrag({ a, satz, aktiv, seite, gehe }: { a: Arbeit; satz: Satz; aktiv: boolean; seite: number; gehe: (id: string, s?: number) => void }) {
-  const m = musterFuer(satz.fach, a.muster), offen = a.marken.filter(x => x.entwurf).length
+  const m = vorlageVon(satz.fach, a), offen = a.marken.filter(x => x.entwurf).length
   return (
     <div className={`arbeit ${aktiv ? 'an' : ''}`}>
       <button onClick={() => gehe(a.id)} aria-current={aktiv}><i className={a.status} /><span>{a.name}</span><small>{a.status === 'fertig' ? 'fertig' : offen ? `${offen} offen` : a.status === 'arbeit' ? 'in Arbeit' : ''}</small></button>

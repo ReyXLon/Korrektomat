@@ -174,3 +174,8 @@ body:has(.platz) .meldung{bottom:auto;top:72px}
 .dialog{box-shadow:none}
 @media(min-height:720px){.eigenschaften{position:sticky;top:0;z-index:2;box-shadow:0 10px 24px #0003}}
 @media(max-width:560px){.meldung{width:calc(100vw - 24px);border-radius:20px;padding:10px 8px 10px 18px}.meldung .text{margin-left:auto}}
+.feld textarea{resize:vertical}.feld input[type=file]{padding:9px 12px}
+.ki .hinweis{display:flex;align-items:center;gap:8px}.ki .hinweis i{width:9px;height:9px;border-radius:50%;background:var(--leise);flex:none}.ki .hinweis i.bereit{background:var(--gruen)}.ki .hinweis i.laedt{background:var(--warn)}.ki .hinweis i.aus{background:var(--rot)}
+.ki .warntext,.laeuft{font-size:14px;overflow-wrap:anywhere}.laeuft{flex:1}
+.lesart ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}.lesart input{width:100%;min-height:34px;padding:4px 9px;font-size:14px;border:1px solid var(--linie);border-radius:8px;background:var(--hoch)}.lesart .unsicher input{border-color:var(--warn);background:var(--warngrund)}
+.lesart .text{justify-self:start}

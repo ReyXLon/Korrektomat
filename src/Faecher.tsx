@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { ArrowRight, Plus, RotateCcw } from 'lucide-react'
 import { Blattbild } from './Blattbild'
-import { musterFuer } from './muster'
+import { vorlageVon } from './muster'
 import type { Fach } from './regeln'
 import { FAECHER } from './regeln'
-import { useStore } from './store'
+import { LOKAL, useStore } from './store'
 import { Dialog, FachWahl, Logo, ThemaKnopf } from './teile'
 
 export const fertige = (s: { arbeiten: { status: string }[] }) => s.arbeiten.filter(a => a.status === 'fertig').length
@@ -16,11 +16,11 @@ export function Faecher() {
   return (
     <div className="gitter seite">
       <header className="kopf"><Logo /><div className="reihe">
-        <button className="knopf leise" onClick={neustart}><RotateCcw />Demo zurücksetzen</button><ThemaKnopf /></div></header>
+        {!LOKAL && <button className="knopf leise" onClick={neustart}><RotateCcw />Demo zurücksetzen</button>}<ThemaKnopf /></div></header>
       <main className="inhalt">
         {satz && arbeit && (
           <a className="weiter" href={`#satz-${satz.id}`}>
-            <div className="weiter-blatt"><Blattbild muster={musterFuer(satz.fach, arbeit.muster)} seite={0} schrift={arbeit.schrift} name={arbeit.name} klasse={satz.klasse} marken={arbeit.marken} /></div>
+            <div className="weiter-blatt"><Blattbild muster={vorlageVon(satz.fach, arbeit)} seite={0} schrift={arbeit.schrift} name={arbeit.name} klasse={satz.klasse} marken={arbeit.marken} /></div>
             <div className="weiter-text"><span>Zuletzt geöffnet: {FAECHER[satz.fach].name}, {satz.klasse}</span><h2>{satz.titel}</h2>
               <p>{fertige(satz)} von {satz.arbeiten.length} Arbeiten fertig, zuletzt {arbeit.name}</p>
               <span className="knopf haupt">Weiterkorrigieren <ArrowRight /></span></div>

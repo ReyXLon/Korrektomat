@@ -17,6 +17,19 @@ npm run build      # statische Seite in dist/
 
 Beim Push auf `main` veröffentlicht `.github/workflows/pages.yml` die Seite. Einmalig nötig: Settings, Pages, Source „GitHub Actions“.
 
+## Lokale Version mit KI
+
+Nimmt PDF, JPEG und PNG an, lässt sie von einem Modell auf diesem Rechner lesen und schlägt Korrekturzeichen vor. Ein Vorschlag wird erst nach der Übernahme gedruckt. Nötig sind Node.js ab Version 22.13 und ein laufender Basalt-Server auf `127.0.0.1:8080` mit `"vision": "dynamic"`.
+
+Unter Windows startet `Korrektomat starten.cmd` die App, sonst:
+
+```
+npm ci
+npm run lokal      # http://127.0.0.1:4173
+```
+
+Ein anderer Server mit OpenAI-kompatibler Schnittstelle lässt sich über die Umgebungsvariable `KORREKTOMAT_KI` angeben. Scans und Korrekturen liegen unverschlüsselt im Browserprofil. Deshalb vorerst nur erfundene Texte verwenden. Die öffentliche Demo enthält weder Import noch Modellanbindung.
+
 ### Aufbau
 
 | Datei | Inhalt |
@@ -24,6 +37,9 @@ Beim Push auf `main` veröffentlicht `.github/workflows/pages.yml` die Seite. Ei
 | `src/regeln.ts` | Korrekturzeichen je Fach und Bundesland als feste Regeln, jeweils mit Quelle |
 | `src/geometrie.ts` | Geometrie: Wortpositionen, Einrasten, Verschieben, Radieren |
 | `src/muster.ts` | Erfundene Schülertexte mit Beispielvorschlägen |
+| `src/scan.ts`, `src/einlesen.ts` | Scans einlesen, ablegen und Wörter auf der Seite verorten |
+| `src/ki.ts`, `src/pruefung.ts` | Lesen und Prüfen mit dem lokalen Modell, Kontrolle jeder Antwort |
+| `src/Lokal.tsx` | Bedienung für Import, Modell und Lesart |
 | `src/Blatt.tsx` | Zeichenfläche mit allen Werkzeugen |
 | `src/Arbeitsplatz.tsx` | Korrektur-Arbeitsplatz |
 | `src/store.ts` | Ordner, Klassensätze, Rückgängig, Ablage im Browser |

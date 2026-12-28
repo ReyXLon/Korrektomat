@@ -1,6 +1,8 @@
 import type { Regelwerk, Stil } from './regeln'
 import { kuerzel, zeichenVon } from './regeln'
 import type { Muster } from './muster'
+import type { Zeile } from './scan'
+import { woerterAusZeilen } from './scan'
 
 /** A4 bei 96 dpi. Alle Koordinaten liegen im Raum des Blatts und sind vom Zoom unabhängig. */
 export const BREITE = 794, HOEHE = 1123
@@ -35,6 +37,8 @@ export interface Marke {
   notizDrucken?: boolean
   farbe: string
   staerke: number
+  /** Vom lokalen Modell vorgeschlagen. */
+  ki?: boolean
   /** Vorschlag, noch nicht übernommen. Erscheint nie im Druck. */
   entwurf?: boolean
 }
@@ -63,7 +67,14 @@ export function messer(font: string): Messen {
   return t => { ctx!.font = font; return ctx!.measureText(t).width }
 }
 const speicher = new Map<string, Wort[]>()
+const gelesen = new WeakMap<Zeile[], Wort[]>(), LEER: Wort[] = []
 export function woerter(m: Muster, seite: number, schrift: number): Wort[] {
+  if (m.scan) {
+    const z = m.scan[seite]?.zeilen
+    if (!z) return LEER
+    if (!gelesen.has(z)) gelesen.set(z, woerterAusZeilen(z))
+    return gelesen.get(z)!
+  }
   const k = `${schrift}|${m.seiten[seite]}`
   if (!speicher.has(k)) speicher.set(k, umbrechen(m.seiten[seite], messer(SCHRIFTEN[schrift].css)))
   return speicher.get(k)!
